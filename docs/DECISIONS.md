@@ -437,3 +437,12 @@
 - **Rejected:** Shrinking the Arabic; splitting into multiple images (partial ayahs out of context).
 - **Confidence:** Moderate.
 - **Revisit if:** the Slice 2 share probe shows 1080 × 1920 is unreadable at 28.
+
+### D-060 · 2026-12-13 · App folder names and Claude rule scopes (partly settles D-026)
+- **Decision:**
+  - App code layout: `app/` (Expo Router), `src/components/`, `src/theme/` (DESIGN tokens), `src/data/` (the only module that touches the content and user DBs).
+  - `.claude/rules/quran-data.md` is scoped to `src/data/**` and `scripts/**`; `.claude/rules/ui.md` to `app/**` and `src/components/**`.
+- **Rejected:** Leaving folder names until Slice 0a (rules need concrete paths to scope to).
+- **Open:** PLAN Slice 0b also scopes `quran-data.md` to `pipelines/**`, which handles tafsir passages that quote Quranic words. Not included here, by the owner's instruction; decide in Slice 0b.
+- **Confidence:** Moderate.
+- **Revisit if:** the Slice 0a scaffold needs a different layout (e.g. an `apps/` monorepo with the Worker), in which case the rule `paths:` move with it.
