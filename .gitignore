@@ -44,3 +44,5 @@ example
 
 # test output
 coverage/
+worker/.wrangler/
+dist-e2e/

@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Typecheck, lint, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - name: Unit, component and Worker tests (Jest + Vitest in workerd)
+        run: npm test
+
+  bundle:
+    name: Production bundle checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export the production JS bundle (iOS + Android, Hermes)
+        run: npm run bundle:export
+        env:
+          EXPO_PUBLIC_APP_PROFILE: production
+      - name: Secret scan and e2e-module check (PLAN 0a AC5, AC6)
+        run: npm run bundle:check
+      - name: Self-test, the e2e-module check must reject an e2e-profile bundle
+        env:
+          EXPO_PUBLIC_APP_PROFILE: e2e
+        run: |
+          npx expo export --platform android --output-dir dist-e2e
+          if node scripts/check-production-bundle.js dist-e2e; then
+            echo "::error::check-production-bundle passed an e2e bundle; the check is broken"
+            exit 1
+          fi
+          echo "OK: the check rejected the e2e bundle, as it should"

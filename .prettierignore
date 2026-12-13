@@ -6,3 +6,4 @@ ios/
 coverage/
 package-lock.json
 docs/
+dist-e2e/
