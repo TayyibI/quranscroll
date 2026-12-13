@@ -437,3 +437,55 @@
 - **Rejected:** Shrinking the Arabic; splitting into multiple images (partial ayahs out of context).
 - **Confidence:** Moderate.
 - **Revisit if:** the Slice 2 share probe shows 1080 × 1920 is unreadable at 28.
+
+## 2026-12-13 — Slice 2 pre-flight (rendering spike attempt)
+
+### D-060 · 2026-12-13 · Rendering spike blocked: no content DB, no iOS, no Android emulator in the cloud session  [PLAN Slice 2]
+- **What was asked:** render Al-Fatiha and Al-Baqarah 1–20 from the DB in Amiri Quran at three sizes, in light and dark, on iOS and Android, with Maestro screenshots.
+- **What was done instead:** a font-level check with no device and no Quranic text (`docs/evidence/slice-2-preflight/`, findings in D-061).
+- **Blockers, and the options for each:**
+  1. **No content DB.** Slices 0a, 1a and 1b aren't built, and the Tanzil files haven't been downloaded. Tanzil.net is also outside this session's network allowlist. Slice 2 depends on 1b (PLAN §4), so a spike ahead of it would break the plan's order.
+     - (a) **Recommended:** Tayyib downloads Tanzil Uthmani (recording the options), Simple Clean and `quran-data.xml` into `data-sources/` with `CHECKSUMS`. Then build 0a → 1a → 1b, then Slice 2 as planned.
+     - (b) A throwaway spike reading the human-downloaded Uthmani file directly, before 1a. It's faster, but the spike screen gets rebuilt in Slice 2.
+     - **Rejected:** taking the text from any mirror (npm, GitHub, an API). That breaks DATA §0's verified-source rule.
+  2. **No iOS.** Linux container; the only attached computer is a Windows PC, and it offers no folders to cloud sessions.
+     - (a) **Recommended:** Slice 0c's CI: a GitHub Actions `macos` runner or EAS Workflows with Maestro. The session can then read screenshots from the workflow artifacts.
+     - (b) A Mac lent or rented for a day (for example a cloud Mac).
+     - For AC 8 the real-iPhone check still needs a physical device.
+  3. **No Android emulator.** There's no `/dev/kvm`, and `dl.google.com` (SDK and system images) isn't allowlisted.
+     - (a) **Recommended:** Slice 0c's CI on `ubuntu-latest`, which exposes KVM to the emulator.
+     - (b) Android Studio's emulator + Maestro on the Windows PC.
+     - (c) Allow `dl.google.com` here and run the emulator without acceleration. Rejected: boots take tens of minutes and frame timing is meaningless.
+- **Confidence:** High on the blockers.
+- **Revisit when:** the Tanzil files are in `data-sources/` and 0c's CI exists.
+
+### D-061 · 2026-12-13 · Amiri Quran needs more line height than DESIGN v1.1's 2.1×; proposal pending the device spike  [DESIGN §4.2]
+- **Finding:** the measurements are in `docs/evidence/slice-2-preflight/README.md`.
+  - Amiri Quran's own line spacing is **2.449 em**: ascent 1815, descent 634, no line gap, `USE_TYPO_METRICS` set.
+  - Its waqf marks sit at **1.74–1.81 em** above the baseline. Kasra under final yeh reaches −0.64 em; kasratan under jeem reaches −0.86 em.
+  - At 2.1× with 0.15× padding, the line box is 1.64 em above / 0.46 em below the baseline. Waqf marks clip on the first line by 0.024 em, and descender kasras clip on the last line by up to 0.25 em (≈ 8 px at 32).
+  - In the Chromium/HarfBuzz proxy render, every size from 24 to 48 clips under these settings.
+  - Between lines, a waqf mark under a kasra from the line above can collide at 2.1×.
+  - The QF guide's 2.0× was written for a different font, KFGQPC Hafs, so it doesn't transfer.
+- **Also found:**
+  - 10–13% of letter pairs reach 0.10–0.13 em past the line's right or left edge. Whether that clips depends on whether the Android text view clips to its content box: TextView's `onDraw` does (moderate confidence), and how RN 0.88 Fabric draws text is unknown.
+  - No broken or overlapping marks at font level (HarfBuzz).
+  - iOS (CoreText) is untested.
+- **Options:**
+  - **A.** Keep 2.1×; padding 0.15× (DESIGN v1.1). Densest text. **Clips at every size; rejected.**
+  - **B.** Keep 2.1×; padding 0.20× top / 0.40× bottom on the `<Text>` itself. No clipping at the edges and the same density. Lines can still collide between waqf marks and descender kasras.
+  - **C. (Proposed)** Line height = the font's own spacing, `round(2.45 × size)` (32 → 78), padding 0.10× top / 0.25× bottom on the `<Text>`. This is the spacing the font's designer chose, so collisions are left only for jeem/khah + kasratan above a waqf mark. Cost: each line is about 17% taller (about 14% fewer lines per screen), so more ayahs fall into the inner-scroll path (§4.7).
+  - **D.** Omit `lineHeight` and let each platform use the font's metrics. This equals C with less control, and RN's Android padding behaviour differs. Not recommended.
+  - **E.** Download Tanzil without pause marks. Tight lines, but it removes recitation guidance. The native reader's call; not recommended.
+- **Horizontal overhang options, if the device shows clipping:**
+  - (i) inset the `<Text>` by 0.12× size inside the 22 px gutter, if the platform clips at the view edge and not the content box;
+  - (ii) a custom native text view that doesn't clip;
+  - (iii) accept it.
+  - No inserted characters (DESIGN hard rule).
+- **Not decided here:**
+  - DESIGN §4.2 still says 2.1×. Slice 2 AC 8 puts the final line heights in this log after the native-reader sign-off.
+  - Run the spike with B and C side by side, and add 2.45 to `lineHeight.test.ts`'s expected table if C wins.
+  - Also measure, from the real text, the worst waqf-over-kasra pair per ayah at card width, as a CI check.
+- **Confidence:** High on the font metrics and ink extents. Moderate that C is right (density trade-off unseen on a device). Low on Android horizontal clipping and on all of iOS.
+- **Revisit if:** device screenshots show iOS or Android placing the baseline differently from the centred model, or the reader prefers B's density.
+
