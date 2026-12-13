@@ -480,3 +480,48 @@
 - **Rejected:** Expo's own observability as the replacement D-023 mentions (not evaluated yet; Sentry is the documented default).
 - **Confidence:** Moderate. PII scrubbing has unit tests; real events can't be checked until a project exists.
 - **Revisit if:** the Sentry project is created (set `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` as EAS secrets, then remove `SENTRY_DISABLE_AUTO_UPLOAD`); Slice 19 adds search/report-text scrubbing.
+
+## 2026-12-13 — Slice 1a (import pipeline)
+
+### D-065 · 2026-12-13 · Build-time SQLite pinned: better-sqlite3 13.0.1 = SQLite 3.53.3  [ARCH §2.3]
+- **Decision:** `better-sqlite3` is pinned to exactly **13.0.1**, which bundles SQLite **3.53.3**, the same version `expo-sqlite` 58.0.19 (SDK 58) vendors. Both were read from the published npm tarballs' `sqlite3.h` on 2026-12-13.
+- **Rejected:** `better-sqlite3` 13.1.x–13.2.0 (SQLite 3.54.1, newer than the device: breaks ARCH §2.3's "no newer than expo-sqlite" rule); 13.0.2–13.0.3 (3.53.4, also newer).
+- **Confidence:** High.
+- **Revisit if:** the Expo SDK is upgraded. Re-read `expo-sqlite`'s `SQLITE_VERSION` and re-pin to the newest `better-sqlite3` that doesn't exceed it.
+
+### D-066 · 2026-12-13 · No build time in the content DB; content_version derived from the inputs  [ARCH §2.2, §2.3]
+- **Decision:** ARCH §2.2 lists "build time" in `meta`, but it would make the canonical dump differ on every run and AC6 could never pass. Build time goes in `import-report.json` only. `meta.content_version` = first 16 hex characters of SHA-256 over {importer version, schema version, every input's path and SHA-256}. So it changes exactly when the content can change.
+- **Rejected:** a timestamp or counter as the version (non-deterministic; a counter needs state); excluding `meta` from the dump (would hide changes to the Tanzil notice).
+- **Confidence:** High.
+
+### D-067 · 2026-12-13 · Licence-header check via `data-sources/NOTICES`  [PLAN 1a AC2, DATA §0]
+- **Decision:** A second manifest, `NOTICES` (`sha256<TAB>path`), records the SHA-256 of the licence notice **extracted** from each Tanzil file: the `#` block of each text file and the leading `<!-- -->` comment of `quran-data.xml`. The import fails if a notice's hash differs, even when `CHECKSUMS` was updated for a new download. Accepting new terms takes a separate, deliberate edit after reading them.
+- **Rejected:** relying on the file hash alone (a routine re-download would silently accept changed terms); storing the expected notice text in the repo (that would mean typing it, and the file's own copy is the evidence).
+- **Confidence:** High.
+
+### D-068 · 2026-12-13 · Tanzil input format and verbatim storage rules  [DATA §2, ARCH §2.3]
+- **Decision:**
+  - Inputs are Tanzil's **"Text (with aya numbers)"** downloads (`surah|ayah|text`), because explicit keys can be verified and plain line order can't.
+  - The parser works on bytes. Each stored value is exactly the bytes between `surah|ayah|` and the line terminator. A UTF-8 BOM and LF/CRLF terminators are recorded in the report and are not part of any value. It rejects mixed line endings, invalid UTF-8 (strict decoder, no U+FFFD substitution), out-of-order or duplicate keys, empty text, stray lines and a second `#` block.
+  - The notices are stored **raw**, `#` prefixes included, so `meta` equals the file byte for byte (AC7). The About screen shows them as stored.
+  - `quran-data.xml` is read narrowly (self-closing `<sura>`/`<juz>` only). An attribute containing an XML entity stops the import instead of being decoded, so no name is rewritten.
+- **Rejected:** the plain one-ayah-per-line format (keys implied by order); stripping `#` from the notice (a change to licence text, however cosmetic); a general XML parser (decodes entities, i.e. rewrites values).
+- **Confidence:** High.
+- **Revisit if:** the human-downloaded files turn out to use a different format. The import then fails loudly and the parser is adapted to the real file, never the file to the parser.
+
+### D-069 · 2026-12-13 · Basmala at the start of first ayahs: reported, not changed; display decision OPEN  [DATA §0, DESIGN]
+- **Decision:** The import reports which surahs' first Uthmani ayah begins with the exact bytes of 1:1 followed by a space (`import-report.json` → `basmalaPrefix`). It never strips or splits text. The check is byte-based and contains no Arabic.
+- **Why:** from memory (confidence **moderate**, unverified until the real file is imported), Tanzil's text prefixes the basmala to ayah 1 of every surah except 1 and 9. If so, cards would show it as part of ayah 1.
+- **Open:** how cards display this is a DESIGN decision for Slice 2. Any approach must keep the stored text verbatim. For example, a byte-offset rendering rule backed by its own test; no edited copy of the text.
+- **Confidence:** High on the mechanism; moderate on the premise.
+
+### D-070 · 2026-12-13 · About & Licences stub and where attribution text lives  [DATA §10, PRODUCT Q4]
+- **Decision:**
+  - The attribution wording for bundled sources (DATA §10) is in `scripts/import/sources.ts` and written into the content DB's `sources` table. The Tanzil notices come only from the files.
+  - `src/data/about.ts` builds the About model from `sources` + `meta`. It refuses to build if a row or notice is missing.
+  - The tafsir credit is a constant there, because tafsir is server-side and has no `sources` row.
+  - `AboutScreen` is props-driven. Loading from the bundled DB and the route are Slice 1b.
+  - Headings are translated; legal text never is.
+  - Still to come: font OFL texts (Slice 2, with the fonts) and the audio credit (Slice 12, E4).
+- **Rejected:** typing attributions in the screen (two copies to drift); translating attribution text (the licence wording is the licensor's).
+- **Confidence:** High.

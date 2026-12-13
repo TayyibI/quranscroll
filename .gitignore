@@ -46,3 +46,6 @@ example
 coverage/
 worker/.wrangler/
 dist-e2e/
+
+# content import temp dirs (scripts/import/build.ts)
+assets/db/.import-*/

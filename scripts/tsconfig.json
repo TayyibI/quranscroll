@@ -9,7 +9,9 @@
     "checkJs": false,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["jest", "node"]
+    "types": ["jest", "node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
   },
   "include": ["**/*.ts", "**/*.js"]
 }

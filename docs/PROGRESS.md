@@ -33,3 +33,41 @@ Updated 2026-12-13. Built in a Linux cloud container with no iOS Simulator, no A
 - **Fonts:** Figtree, Noto Sans Arabic, Amiri and Amiri Quran are not embedded yet. Text uses the system font until Slice 2.
 - **`pipelines/`:** no tests yet, so CI doesn't run pytest.
 - **Done gate:** the reviewer and QA subagents and `/slice-done` arrive in Slice 0b.
+
+---
+
+## Slice 1a · Import pipeline — **code done; blocked on the source files**
+
+Updated 2026-12-13. This branch is built on the Slice 0a branch (`claude/inspiring-lamport-xjwlzy`, not merged to `main`), because the import has to live in its `package.json`, Jest and CI. The 0b branches (`fervent-cray`, `intelligent-sagan`, `keen-mccarthy`) are **not** merged in here.
+
+**Blocking input:** the human-downloaded files in `data-sources/` (`tanzil-uthmani.txt`, `tanzil-simple-clean.txt` in "Text (with aya numbers)" format; `quran-data.xml`; `clearquran-allah-edition.zip`), their lines in `CHECKSUMS` and `NOTICES`, and the archived licence evidence under `docs/licences/`. Until then the 23 real-data tests **fail on purpose** (they never skip), so CI on this branch is red.
+
+### Acceptance criteria
+
+| # | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1 | SHA-256 mismatch → non-zero exit naming the file | **Pass (synthetic)**; real-file test written | `import.pipeline.test.ts` (CLI exit 1, stderr names the file); `import.data.test.ts` flips a bit in a copy of the real file |
+| 2 | Changed Tanzil licence header → non-zero exit | **Pass (synthetic)**; real-file test written | Text-file notice and `quran-data.xml` header, each with CHECKSUMS updated (D-067) |
+| 3 | 114 surahs, 6,236 ayahs; per-surah counts = metadata; 30 increasing juz starts from 1 | Enforced by the import; **test waits for data** | `import.data.test.ts` compares DB, `quran-data.xml` and both text files, each read independently |
+| 4 | Byte-identical Arabic: import read-back of every row + independent re-read | Import read-back done; **test waits for data** | Your 10 spot checks (1:1, 1:7, 2:1, 2:255, 2:282, 9:1, 27:30, 108:1, 112:1, 114:6) × both scripts, plus first/middle/last of every surah (342). The scanner (`scripts/test-helpers/source-scan.ts`) shares no code with the importer. A mutation run (adding `.trim()`) was caught |
+| 5 | Translation: 6,236 rows, exact substrings, no gaps, duplicates or footnotes | **Not started: needs the file** | The row parser is deliberately unwritten until the zip's format has been seen. `import.translation.test.ts` fails until then |
+| 6 | Determinism: regenerate and compare canonical dumps | **Pass (synthetic)**; real test waits for data | Dumps exclude FTS shadow tables; no build time in the DB (D-066) |
+| 7 | `meta.tanzil_notice` byte-exact; every `sources` row complete | **Pass (synthetic)**; real test waits for data | Also `tanzil_notice_simple_clean`, `quran_data_header` |
+| 8 | Report: inline ayah numbers per script; output sizes | **Pass (synthetic)** | `import-report.json`; also `basmalaPrefix` (D-069) |
+
+### Delivered
+- `scripts/import-quran.ts` (`npm run import:quran [-- --without-translation]`) and `scripts/import/`: checksum and licence-evidence gate, notice gate, byte-offset Tanzil parser, narrow `quran-data.xml` reader, content DB (surah, ayah, juz, Simple Clean search table + FTS5 with no folding, script flags, sources, meta), read-back, canonical dump, report. Outputs go to a temp dir and are moved into place only if every step passed.
+- `data-sources/NOTICES` + README section (D-067). `better-sqlite3` 13.0.1 pinned (D-065).
+- About stub: `src/data/about.ts` (model from `sources` + `meta`), `src/screens/about-screen.tsx`, `about.*` strings (D-070).
+- Tests: 64 new passing (parser units, whole pipeline on an ASCII corpus, CLI exit codes, About model and screen) + 23 real-data tests waiting on the files.
+
+### Next
+1. **You:** place the four files, fill in `CHECKSUMS` (I can compute the SHA-256s; please check them against `sha256sum` of your original downloads) and `NOTICES`, and archive the licence pages under `docs/licences/`.
+2. Run `npm run import:quran -- --without-translation`, check the report, commit `assets/db/`.
+3. Inspect the ClearQuran zip, write its row parser and footnote check, and import with the translation.
+4. Decide D-069 (basmala display) before Slice 2.
+
+### Notes
+- **Decision-number collision:** `keen-mccarthy` (0b) and this line (0a) both define a **D-060**. Renumber one when the branches are merged.
+- The "worker process has failed to exit gracefully" Jest warning comes from 0a's suites (it appears with only those running), not from the import tests.
+- No native module was added to the app (`better-sqlite3` is a dev dependency for Node only), so no new development build is needed.

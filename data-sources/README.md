@@ -31,3 +31,28 @@ Rules:
 Expected files (v1, DATA §1): `tanzil-uthmani.txt`, `tanzil-simple-clean.txt`, `quran-data.xml`,
 `clearquran-allah-edition.zip`, plus the Al-Mukhtasar dataset revision (used by `pipelines/`, not
 bundled).
+
+## `NOTICES` format (licence-header check, PLAN 1a AC2)
+
+Same rules as `CHECKSUMS` (UTF-8, LF, `#` comments), with **two tab-separated fields**: `sha256`
+and `path`. The hash is of the **licence notice extracted from that file**, not of the whole file:
+
+- Tanzil text files (`tanzil-uthmani.txt`, `tanzil-simple-clean.txt`): the bytes from the start of
+  the first `#` line to the end of the last `#` line.
+- `quran-data.xml`: the leading `<!-- … -->` comment, delimiters included.
+
+Why a second file: a new download changes the file hash in `CHECKSUMS` anyway, but if Tanzil changes
+its **terms**, the notice hash changes too. Accepting that needs a separate, deliberate edit here
+after reading the new terms (DATA §0), so it can't slip in with a routine checksum update.
+
+## Running the import
+
+```
+npm run import:quran                          # all inputs; fails until the ClearQuran parser exists
+npm run import:quran -- --without-translation # content.db only; the report says so
+```
+
+Outputs go to `assets/db/` (`content.db`, `translation-en-clearquran.db`, their canonical
+`*.dump.sql`, `import-report.json`). The DBs and dumps are committed (D-004). The import refuses to
+run when a file is missing, a hash differs, a licence-evidence path doesn't exist, or a notice
+changed. **Never edit `CHECKSUMS` or `NOTICES` to make a failure go away.**

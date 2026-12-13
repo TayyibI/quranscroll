@@ -2,5 +2,16 @@
   "home": {
     "title": "Quran Scroll",
     "subtitle": "One ayah at a time"
+  },
+  "about": {
+    "title": "About & licences",
+    "sections": {
+      "quranText": "Quran text",
+      "searchText": "Arabic search text",
+      "metadata": "Surah and juz data",
+      "translation": "English translation",
+      "tafsir": "Tafsir and explanations"
+    },
+    "licenceLink": "Licence: {{name}}"
   }
 }
