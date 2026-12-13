@@ -8,7 +8,7 @@ Updated 2026-12-13. Built in a Linux cloud container with no iOS Simulator, no A
 
 | # | Criterion | Status | Evidence |
 |---|---|---|---|
-| 1 | Clean clone: `npm ci`, `typecheck`, `lint`, `test` pass locally and in CI | **Local: pass.** CI: see the latest run of `.github/workflows/ci.yml` | `npm ci` from an empty `node_modules`, then the three scripts, exit 0 |
+| 1 | Clean clone: `npm ci`, `typecheck`, `lint`, `test` pass locally and in CI | **Pass** (local and CI) | Local: `npm ci` from an empty `node_modules`, then every script, exit 0. CI: [run 49157685369](https://github.com/TayyibI/quranscroll/actions/runs/49157685369) on `6612f98`, both jobs green, including the e2e-bundle self-test |
 | 2 | `development` build runs on sim and emu; `e2e` build launches | **Not done: no device** | `eas.json` profiles exist; `expo prebuild --platform android` generates the native project; `expo export` bundles iOS and Android. No build has been installed or launched |
 | 3 | Every DESIGN §2 token exists for light and dark; text pairs ≥ 4.5:1, non-text ≥ 3:1 | **Pass** | `src/theme/__tests__/theme.tokens.test.ts`, `theme.contrast.test.ts`. The computed ratios match DESIGN §2's numbers to one decimal |
 | 4 | Lint fails on `left`/`right`/`marginLeft`/`textAlign: 'left'` outside the allowlist; passes on `start`/`end` and on `textAlign: 'right'` in the three allowlisted components | **Pass** | `src/__tests__/lint.direction.test.ts` (RuleTester, 25 cases), and a real `npm run lint` failing on a probe file |
