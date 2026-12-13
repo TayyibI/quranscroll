@@ -1,0 +1,12 @@
+# Smoke: the app launches and shows the home screen.
+# Run: npm run e2e (needs a running iOS simulator or Android emulator with a development build installed).
+appId: com.quranscroll.app
+name: Smoke - launch shows home screen
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: home-screen
+    timeout: 30000
+- assertVisible: 'Quran Scroll'
