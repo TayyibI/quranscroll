@@ -437,3 +437,46 @@
 - **Rejected:** Shrinking the Arabic; splitting into multiple images (partial ayahs out of context).
 - **Confidence:** Moderate.
 - **Revisit if:** the Slice 2 share probe shows 1080 × 1920 is unreadable at 28.
+
+---
+
+## 2026-12-13 — Slice 0a (scaffold and tooling)
+
+### D-060 · 2026-12-13 · Repository layout (closes the open part of D-026)  [§3.2, §7]
+- **Decision:** The Expo app sits at the repository root (`src/`, `app.json`, `eas.json`). npm workspaces hold `packages/contracts` (zod schemas shared by the app and the Worker) and `worker/` (Cloudflare Worker). Next to them: `scripts/` (Node, local and CI), `pipelines/` (Python, offline, D-058), `data-sources/` (human-downloaded inputs + `CHECKSUMS`, format in its README), `docs/licences/`, `evals/`, `.maestro/` and `eslint-rules/` (project lint rules).
+- **Rejected:** `apps/mobile` + `apps/worker` (more Metro and EAS monorepo configuration for one developer, no gain); separate lockfiles for the Worker (contracts drift).
+- **Confidence:** High.
+- **Revisit if:** a second app target (web, watch) arrives.
+
+### D-061 · 2026-12-13 · Intl.PluralRules on Hermes: UNVERIFIED on device; conditional polyfill (PLAN 0a AC7)  [§5.4]
+- **Decision:** Hermes' `Intl.PluralRules` support on iOS and Android for SDK 58 / RN 0.88 is **not confirmed**: it can only be checked on a simulator or emulator, and none was available when Slice 0a was built (Linux container, no virtualisation). So `src/i18n/intl-polyfills.ts` installs `@formatjs/intl-pluralrules` (with `en` and `ar` data) **whenever** the native implementation is missing, doesn't list `ar`, or resolves any of 0/1/2/3/11/100 to the wrong Arabic category. Where native support is correct it is a no-op. Tests prove the polyfill resolves all six Arabic categories and that i18next selects the right `_zero…_other` key.
+- **Rejected:** Always forcing the polyfill (larger bundle, and it would hide a working native implementation); trusting native support unverified (Arabic plurals would silently collapse to `other`).
+- **Confidence:** High that Arabic plurals resolve either way; **unknown** whether the polyfill is active on device.
+- **Revisit if:** the first sim/emu run (Slice 0c). Record there what `needsPluralRulesPolyfill()` returns on each platform.
+
+### D-062 · 2026-12-13 · Tool versions for Slice 0a
+- **Decision:**
+  - Expo SDK 58.1.3, RN 0.88.2, TypeScript 6.0, Expo Router (from the SDK 58 default template, example screens removed).
+  - ESLint **9** with `eslint-config-expo` + Prettier 3. ESLint 10 is out, but `eslint-plugin-import` and `eslint-plugin-react` in Expo's config don't declare support for it.
+  - Jest 30 + `jest-expo` + React Native Testing Library 14 (`render` is async).
+  - Vitest 4 + **`@cloudflare/vitest-plugin`** for the Worker; `@cloudflare/vitest-pool-workers` is deprecated in its favour.
+  - The lockfile was first generated with npm 11, because npm 10.9 crashes (`Cannot read properties of null (reading 'edgesOut')`) when it resolves `vitest` in this workspace from scratch. npm 10 `ci` and `install` work against the existing lockfile.
+- **Rejected:** ESLint 10 (unsupported peers); the deprecated Workers pool package.
+- **Confidence:** High.
+- **Revisit if:** `eslint-config-expo` supports ESLint 10; npm 10 fixes the crash.
+
+### D-063 · 2026-12-13 · Build profiles, e2e-only code and bundle scans (PLAN 0a AC5, AC6)  [§3.2, §6]
+- **Decision:**
+  - `eas.json` has the four D-002 profiles. Each sets `EXPO_PUBLIC_APP_PROFILE`, which Metro inlines at build time.
+  - e2e-only code lives in `src/e2e/` and is reachable only through `src/e2e-hooks.ts`, behind `process.env.EXPO_PUBLIC_APP_PROFILE === 'e2e'`. Metro constant-folds the branch away, so the module is not in other bundles. A lint rule blocks any other import of `src/e2e`.
+  - `scripts/check-production-bundle.js` fails if the e2e marker string appears in an exported bundle. CI also exports an e2e bundle and requires the check to **fail** on it.
+  - `scripts/check-bundle-secrets.js` scans exported bundles (Hermes bytecode included) for key shapes. Patterns carry **no word-boundary anchors**, because Hermes packs its string table without separators. A loose OpenAI pattern produced a real false positive (`…createRenderMask-SK_SERVICE_UNAVAILABLE…`), so OpenAI matching is limited to the documented key formats.
+- **Rejected:** A runtime flag (the code would still ship); scanning only plain-JS exports (the shipped artefact is `.hbc`).
+- **Confidence:** High for the JS bundle. The native-binary scan is Slice 0c.
+- **Revisit if:** a secret has no stable prefix (then it must never be an `EXPO_PUBLIC_` variable, which the scan can't prove).
+
+### D-064 · 2026-12-13 · Sentry set-up: EU enforced in code, off until configured  [§5.5, D-023]
+- **Decision:** `@sentry/react-native` 8.28 with the Expo plugin pointed at `https://de.sentry.io/`. `initSentry()` does nothing unless `EXPO_PUBLIC_SENTRY_DSN` is set. It refuses any DSN whose host isn't `*.ingest.de.sentry.io`, and it is off in the `e2e` profile. Options: `sendDefaultPii: false`; no screenshots, view hierarchy or failed-request capture; tracing off. `beforeSend` drops `user`, `request`, `server_name` and the device name. Source-map upload is disabled (`SENTRY_DISABLE_AUTO_UPLOAD`) until the Sentry org and project exist.
+- **Rejected:** Expo's own observability as the replacement D-023 mentions (not evaluated yet; Sentry is the documented default).
+- **Confidence:** Moderate. PII scrubbing has unit tests; real events can't be checked until a project exists.
+- **Revisit if:** the Sentry project is created (set `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` as EAS secrets, then remove `SENTRY_DISABLE_AUTO_UPLOAD`); Slice 19 adds search/report-text scrubbing.
